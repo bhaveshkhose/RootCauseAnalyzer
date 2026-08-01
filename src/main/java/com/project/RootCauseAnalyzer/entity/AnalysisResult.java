@@ -6,9 +6,14 @@ package com.project.RootCauseAnalyzer.entity;
 // String recommendedMitigation.
 
 import jakarta.persistence.*;
+import lombok.*;
 
 @Entity
 @Table(name="analysis_result")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
 public class AnalysisResult {
 
     @Id

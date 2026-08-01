@@ -1,58 +1,107 @@
 package com.project.RootCauseAnalyzer.repository;
 
-import com.project.RootCauseAnalyzer.model.*;
+import com.project.RootCauseAnalyzer.entity.*;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Repository
 public class RcaRepository {
-    private final Map<String, Incident> incidents = new ConcurrentHashMap<>();
-    private final Map<String, List<LogEntry>> logsByIncident = new ConcurrentHashMap<>();
-    private final Map<String, List<MetricAlert>> metricsByIncident = new ConcurrentHashMap<>();
-    private DependencyGraph dependencyGraph = new DependencyGraph(new ConcurrentHashMap<>());
+
+    private final IncidentRepository incidentRepository;
+    private final LogEntryRepository logEntryRepository;
+    private final MatricAlertRepository matricAlertRepository;
+    private final ServiceNodeRepository serviceNodeRepository;
+
+    public RcaRepository(IncidentRepository incidentRepository,
+                         LogEntryRepository logEntryRepository,
+                         MatricAlertRepository matricAlertRepository,
+                         ServiceNodeRepository serviceNodeRepository) {
+        this.incidentRepository = incidentRepository;
+        this.logEntryRepository = logEntryRepository;
+        this.matricAlertRepository = matricAlertRepository;
+        this.serviceNodeRepository = serviceNodeRepository;
+    }
 
     // Incidents
     public Incident saveIncident(Incident incident) {
-        incidents.put(incident.getId(), incident);
-        return incident;
+        return incidentRepository.save(incident);
     }
 
-    public Optional<Incident> findIncidentById(String id) {
-        return Optional.ofNullable(incidents.get(id));
+    public Optional<Incident> findIncidentById(Long id) {
+        return incidentRepository.findById(id);
     }
 
     public Collection<Incident> findAllIncidents() {
-        return incidents.values();
+        return incidentRepository.findAll();
     }
 
     // Logs
     public void saveLog(LogEntry log) {
-        logsByIncident.computeIfAbsent(log.getIncidentId(), k -> Collections.synchronizedList(new ArrayList<>()))
-                .add(log);
+        logEntryRepository.save(log);
     }
 
-    public List<LogEntry> findLogsByIncidentId(String incidentId) {
-        return logsByIncident.getOrDefault(incidentId, Collections.emptyList());
+    public List<LogEntry> findLogsByIncidentId(Long incidentId) {
+        return logEntryRepository.findByIncidentIncidentId(incidentId);
     }
 
-    // Metrics
-    public void saveMetricAlert(MetricAlert alert) {
-        metricsByIncident.computeIfAbsent(alert.getIncidentId(), k -> Collections.synchronizedList(new ArrayList<>()))
-                .add(alert);
+    // Metrics / MatricAlerts
+    public void saveMetricAlert(MatricAlert alert) {
+        matricAlertRepository.save(alert);
     }
 
-    public List<MetricAlert> findMetricsByIncidentId(String incidentId) {
-        return metricsByIncident.getOrDefault(incidentId, Collections.emptyList());
+    public List<MatricAlert> findMetricsByIncidentId(Long incidentId) {
+        return matricAlertRepository.findByIncidentIncidentId(incidentId);
     }
 
-    // Dependency Graph (Topology)
-    public void saveTopology(DependencyGraph graph) {
-        this.dependencyGraph = graph;
+    // Service Dependency Graph Topology Map
+    @Transactional
+    public void saveTopologyMap(Map<String, List<String>> topology) {
+        // Clear all dependencies and nodes
+        serviceNodeRepository.deleteAll();
+
+        // 1. Create and save all nodes first to avoid TransientObjectException
+        Set<String> allServiceNames = new HashSet<>();
+        for (Map.Entry<String, List<String>> entry : topology.entrySet()) {
+            if (entry.getKey() != null) allServiceNames.add(entry.getKey());
+            if (entry.getValue() != null) {
+                allServiceNames.addAll(entry.getValue());
+            }
+        }
+
+        Map<String, ServiceNode> nodeMap = new HashMap<>();
+        for (String name : allServiceNames) {
+            ServiceNode node = new ServiceNode(name, new HashSet<>());
+            nodeMap.put(name, serviceNodeRepository.save(node));
+        }
+
+        // 2. Map dependencies
+        for (Map.Entry<String, List<String>> entry : topology.entrySet()) {
+            ServiceNode parent = nodeMap.get(entry.getKey());
+            if (parent != null && entry.getValue() != null) {
+                for (String depName : entry.getValue()) {
+                    ServiceNode depNode = nodeMap.get(depName);
+                    if (depNode != null) {
+                        parent.getDependencies().add(depNode);
+                    }
+                }
+                serviceNodeRepository.save(parent);
+            }
+        }
     }
 
-    public DependencyGraph getTopology() {
-        return this.dependencyGraph;
+    @Transactional(readOnly = true)
+    public Map<String, List<String>> getTopologyMap() {
+        List<ServiceNode> nodes = serviceNodeRepository.findAll();
+        Map<String, List<String>> adjList = new HashMap<>();
+        for (ServiceNode node : nodes) {
+            List<String> deps = new ArrayList<>();
+            for (ServiceNode dep : node.getDependencies()) {
+                deps.add(dep.getServiceName());
+            }
+            adjList.put(node.getServiceName(), deps);
+        }
+        return adjList;
     }
 }

@@ -1,8 +1,9 @@
 package com.project.RootCauseAnalyzer.controller;
 
 import tools.jackson.databind.ObjectMapper;
-import com.project.RootCauseAnalyzer.model.*;
-import com.project.RootCauseAnalyzer.repository.RcaRepository;
+import com.project.RootCauseAnalyzer.entity.*;
+import com.project.RootCauseAnalyzer.enums.*;
+import com.project.RootCauseAnalyzer.repository.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,7 +11,9 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.*;
 
 import static org.hamcrest.Matchers.*;
@@ -19,6 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@Transactional
 class RcaControllerIntegrationTest {
 
     @Autowired
@@ -28,12 +32,26 @@ class RcaControllerIntegrationTest {
     private RcaRepository repository;
 
     @Autowired
+    private IncidentRepository incidentRepository;
+
+    @Autowired
+    private LogEntryRepository logEntryRepository;
+
+    @Autowired
+    private MatricAlertRepository matricAlertRepository;
+
+    @Autowired
+    private ServiceNodeRepository serviceNodeRepository;
+
+    @Autowired
     private ObjectMapper objectMapper;
 
     @BeforeEach
     void cleanUp() {
-        // Since it's a singleton in-memory repository, reset the topology
-        repository.saveTopology(new DependencyGraph(new HashMap<>()));
+        logEntryRepository.deleteAll();
+        matricAlertRepository.deleteAll();
+        incidentRepository.deleteAll();
+        serviceNodeRepository.deleteAll();
     }
 
     @Test
@@ -48,45 +66,52 @@ class RcaControllerIntegrationTest {
 
     @Test
     void testTopologyConfiguration() throws Exception {
-        Map<String, List<String>> adjList = new HashMap<>();
-        adjList.put("Gateway", List.of("ServiceA"));
-        DependencyGraph graph = new DependencyGraph(adjList);
+        Map<String, List<String>> topology = new HashMap<>();
+        topology.put("Gateway", List.of("ServiceA"));
 
         mockMvc.perform(post("/api/topology")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(graph)))
+                        .content(objectMapper.writeValueAsString(topology)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.adjList.Gateway[0]", is("ServiceA")));
+                .andExpect(jsonPath("$.Gateway[0]", is("ServiceA")));
     }
 
     @Test
     void testEndToEndAnalysisWorkflow() throws Exception {
         // 1. Setup Topology
-        Map<String, List<String>> adjList = new HashMap<>();
-        adjList.put("Gateway", List.of("AuthService"));
-        adjList.put("AuthService", Collections.emptyList());
-        DependencyGraph graph = new DependencyGraph(adjList);
-        repository.saveTopology(graph);
+        Map<String, List<String>> topology = new HashMap<>();
+        topology.put("Gateway", List.of("AuthService"));
+        topology.put("AuthService", Collections.emptyList());
+        repository.saveTopologyMap(topology);
 
-        // 2. Create Incident
+        // 2. Create Incident Entity
         Incident incident = new Incident();
         incident.setTitle("Authentication failure");
         incident.setAffectedService("Gateway");
+        incident.setDescription("Auth system is degraded");
 
         String incidentJson = mockMvc.perform(post("/api/incidents")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(incident)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id", notNullValue()))
-                .andExpect(jsonPath("$.status", is("OPEN")))
+                .andExpect(jsonPath("$.incidentId", notNullValue()))
+                .andExpect(jsonPath("$.status", is("Open")))
                 .andReturn().getResponse().getContentAsString();
 
         Incident createdIncident = objectMapper.readValue(incidentJson, Incident.class);
-        String incidentId = createdIncident.getId();
+        Long incidentId = createdIncident.getIncidentId();
 
         // 3. Upload Logs
-        LogEntry gatewayLog = new LogEntry(null, incidentId, null, "ERROR", "Internal server error from AuthService", "Gateway");
-        LogEntry authLog = new LogEntry(null, incidentId, null, "ERROR", "NullPointerException in user login logic", "AuthService");
+        LogEntry gatewayLog = new LogEntry();
+        gatewayLog.setServiceName("Gateway");
+        gatewayLog.setLogLevel(loglevel.Error);
+        gatewayLog.setMessage("Internal server error from AuthService");
+
+        LogEntry authLog = new LogEntry();
+        authLog.setServiceName("AuthService");
+        authLog.setLogLevel(loglevel.Error);
+        authLog.setMessage("NullPointerException in user login logic");
+
         mockMvc.perform(post("/api/incidents/" + incidentId + "/logs")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(List.of(gatewayLog, authLog))))
@@ -95,9 +120,9 @@ class RcaControllerIntegrationTest {
         // 4. Run Analysis
         mockMvc.perform(post("/api/incidents/" + incidentId + "/analyze"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.incidentId", is(incidentId)))
+                .andExpect(jsonPath("$.incident.incidentId", is(incidentId.intValue())))
                 .andExpect(jsonPath("$.rootCauseService", is("AuthService")))
                 .andExpect(jsonPath("$.confidenceScore", is(0.80)))
-                .andExpect(jsonPath("$.contributingFactors[0]", containsString("NullPointerException")));
+                .andExpect(jsonPath("$.explanation", containsString("AuthService")));
     }
 }

@@ -1,86 +1,136 @@
 package com.project.RootCauseAnalyzer.service;
 
-import com.project.RootCauseAnalyzer.model.*;
-import com.project.RootCauseAnalyzer.repository.RcaRepository;
+import com.project.RootCauseAnalyzer.entity.*;
+import com.project.RootCauseAnalyzer.enums.*;
+import com.project.RootCauseAnalyzer.repository.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@SpringBootTest
+@Transactional
 class RcaEngineTest {
 
+    @Autowired
     private RcaRepository repository;
+
+    @Autowired
     private RcaEngine rcaEngine;
+
+    @Autowired
+    private IncidentRepository incidentRepository;
+
+    @Autowired
+    private LogEntryRepository logEntryRepository;
+
+    @Autowired
+    private MatricAlertRepository matricAlertRepository;
+
+    @Autowired
+    private ServiceNodeRepository serviceNodeRepository;
 
     @BeforeEach
     void setUp() {
-        repository = new RcaRepository();
-        rcaEngine = new RcaEngine(repository);
+        logEntryRepository.deleteAll();
+        matricAlertRepository.deleteAll();
+        incidentRepository.deleteAll();
+        serviceNodeRepository.deleteAll();
 
         // Setup service topology dependency graph:
         // API-Gateway -> Order-Service -> Payment-Database
-        Map<String, List<String>> adjList = new HashMap<>();
-        adjList.put("API-Gateway", List.of("Order-Service"));
-        adjList.put("Order-Service", List.of("Payment-Database"));
-        adjList.put("Payment-Database", Collections.emptyList());
+        Map<String, List<String>> topology = new HashMap<>();
+        topology.put("API-Gateway", List.of("Order-Service"));
+        topology.put("Order-Service", List.of("Payment-Database"));
+        topology.put("Payment-Database", Collections.emptyList());
 
-        DependencyGraph topology = new DependencyGraph(adjList);
-        repository.saveTopology(topology);
+        repository.saveTopologyMap(topology);
     }
 
     @Test
     void testAnalyze_RootCauseAtDatabase() {
-        String incidentId = "inc-123";
-        Incident incident = new Incident(
-                incidentId,
-                "API Gateway returning 500 errors",
-                "OPEN",
-                "HIGH",
-                Instant.now(),
-                "API-Gateway"
-        );
-        repository.saveIncident(incident);
+        Incident incident = new Incident();
+        incident.setTitle("API Gateway returning 500 errors");
+        incident.setDescription("API Gateway returning 500 errors");
+        incident.setStatus(Incidentstatus.Open);
+        incident.setSeverity(Incidentseverity.high);
+        incident.setAffectedService("API-Gateway");
+
+        Incident savedIncident = repository.saveIncident(incident);
+        Long incidentId = savedIncident.getIncidentId();
 
         // Ingest telemetry
-        // Gateway has timeout calling downstream
-        repository.saveLog(new LogEntry("l1", incidentId, Instant.now(), "ERROR", "Timeout calling Order-Service", "API-Gateway"));
-        // Order service has downstream database timeout
-        repository.saveLog(new LogEntry("l2", incidentId, Instant.now(), "ERROR", "Connection refused from Database", "Order-Service"));
-        // Database connection pool is maxed out
-        repository.saveLog(new LogEntry("l3", incidentId, Instant.now(), "ERROR", "SQLTransientConnectionException - Connection pool exhausted", "Payment-Database"));
-        repository.saveMetricAlert(new MetricAlert("m1", incidentId, "ActiveConnections", 100.0, 100.0, "Payment-Database", Instant.now()));
+        LogEntry log1 = new LogEntry();
+        log1.setIncident(savedIncident);
+        log1.setLogLevel(loglevel.Error);
+        log1.setMessage("Timeout calling Order-Service");
+        log1.setServiceName("API-Gateway");
+        repository.saveLog(log1);
+
+        LogEntry log2 = new LogEntry();
+        log2.setIncident(savedIncident);
+        log2.setLogLevel(loglevel.Error);
+        log2.setMessage("Connection refused from Database");
+        log2.setServiceName("Order-Service");
+        repository.saveLog(log2);
+
+        LogEntry log3 = new LogEntry();
+        log3.setIncident(savedIncident);
+        log3.setLogLevel(loglevel.Error);
+        log3.setMessage("SQLTransientConnectionException - Connection pool exhausted");
+        log3.setServiceName("Payment-Database");
+        repository.saveLog(log3);
+
+        MatricAlert alert = new MatricAlert();
+        alert.setIncident(savedIncident);
+        alert.setMetricName("ActiveConnections");
+        alert.setMatricValue(100.0);
+        alert.setThreshold(100.0);
+        alert.setServiceName("Payment-Database");
+        alert.setTimeStamp(Instant.now());
+        alert.setAlertSeverity(AlertSeverity.CRITICAL);
+        repository.saveMetricAlert(alert);
 
         // Run analysis
         AnalysisResult result = rcaEngine.analyze(incidentId);
 
         // Assertions
         assertNotNull(result);
-        assertEquals(incidentId, result.getIncidentId());
+        assertEquals(incidentId, result.getIncident().getIncidentId());
         assertEquals("Payment-Database", result.getRootCauseService());
         assertTrue(result.getConfidenceScore() >= 0.90);
         assertTrue(result.getExplanation().contains("Payment-Database"));
         assertTrue(result.getRecommendedMitigation().contains("Database bottleneck suspected"));
-        assertEquals(2, result.getContributingFactors().size());
     }
 
     @Test
     void testAnalyze_RootCauseLocalService() {
-        String incidentId = "inc-456";
-        Incident incident = new Incident(
-                incidentId,
-                "Gateway CPU Spike",
-                "OPEN",
-                "MEDIUM",
-                Instant.now(),
-                "API-Gateway"
-        );
-        repository.saveIncident(incident);
+        Incident incident = new Incident();
+        incident.setTitle("Gateway CPU Spike");
+        incident.setDescription("Gateway CPU Spike");
+        incident.setStatus(Incidentstatus.Open);
+        incident.setSeverity(Incidentseverity.medium);
+        incident.setAffectedService("API-Gateway");
+
+        Incident savedIncident = repository.saveIncident(incident);
+        Long incidentId = savedIncident.getIncidentId();
 
         // Ingest CPU alert on Gateway, downstream services are healthy
-        repository.saveMetricAlert(new MetricAlert("m2", incidentId, "CPUPercentage", 95.0, 80.0, "API-Gateway", Instant.now()));
+        MatricAlert alert = new MatricAlert();
+        alert.setIncident(savedIncident);
+        alert.setMetricName("CPUPercentage");
+        alert.setMatricValue(95.0);
+        alert.setThreshold(80.0);
+        alert.setServiceName("API-Gateway");
+        alert.setTimeStamp(Instant.now());
+        alert.setAlertSeverity(AlertSeverity.HIGH);
+        repository.saveMetricAlert(alert);
 
         // Run analysis
         AnalysisResult result = rcaEngine.analyze(incidentId);
@@ -90,6 +140,5 @@ class RcaEngineTest {
         assertEquals("API-Gateway", result.getRootCauseService());
         assertTrue(result.getExplanation().contains("originated directly in the affected service"));
         assertTrue(result.getRecommendedMitigation().contains("Inspect internal logs"));
-        assertEquals(1, result.getContributingFactors().size());
     }
 }
