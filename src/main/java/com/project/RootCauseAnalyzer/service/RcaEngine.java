@@ -3,7 +3,6 @@ package com.project.RootCauseAnalyzer.service;
 import com.project.RootCauseAnalyzer.entity.*;
 import com.project.RootCauseAnalyzer.enums.loglevel;
 import com.project.RootCauseAnalyzer.repository.AnalysisResultRepository;
-import com.project.RootCauseAnalyzer.repository.RcaRepository;
 import com.project.RootCauseAnalyzer.repository.ServiceNodeRepository;
 import org.springframework.stereotype.Service;
 
@@ -13,11 +12,11 @@ import java.util.stream.Collectors;
 @Service
 public class RcaEngine {
 
-    private final RcaRepository repository;
+    private final RcaService repository;
     private final AnalysisResultRepository analysisResultRepository;
     private final ServiceNodeRepository serviceNodeRepository;
 
-    public RcaEngine(RcaRepository repository,
+    public RcaEngine(RcaService repository,
                      AnalysisResultRepository analysisResultRepository,
                      ServiceNodeRepository serviceNodeRepository) {
         this.repository = repository;

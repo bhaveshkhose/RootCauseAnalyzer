@@ -1,23 +1,27 @@
-package com.project.RootCauseAnalyzer.repository;
+package com.project.RootCauseAnalyzer.service;
 
 import com.project.RootCauseAnalyzer.entity.*;
+import com.project.RootCauseAnalyzer.repository.IncidentRepository;
+import com.project.RootCauseAnalyzer.repository.LogEntryRepository;
+import com.project.RootCauseAnalyzer.repository.MatricAlertRepository;
+import com.project.RootCauseAnalyzer.repository.ServiceNodeRepository;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 
 @Repository
-public class RcaRepository {
+public class RcaService {
 
     private final IncidentRepository incidentRepository;
     private final LogEntryRepository logEntryRepository;
     private final MatricAlertRepository matricAlertRepository;
     private final ServiceNodeRepository serviceNodeRepository;
 
-    public RcaRepository(IncidentRepository incidentRepository,
-                         LogEntryRepository logEntryRepository,
-                         MatricAlertRepository matricAlertRepository,
-                         ServiceNodeRepository serviceNodeRepository) {
+    public RcaService(IncidentRepository incidentRepository,
+                      LogEntryRepository logEntryRepository,
+                      MatricAlertRepository matricAlertRepository,
+                      ServiceNodeRepository serviceNodeRepository) {
         this.incidentRepository = incidentRepository;
         this.logEntryRepository = logEntryRepository;
         this.matricAlertRepository = matricAlertRepository;
@@ -57,7 +61,7 @@ public class RcaRepository {
 
     // Service Dependency Graph Topology Map
     @Transactional
-    public void saveTopologyMap(Map<String, List<String>> topology) {
+    public void  saveTopologyMap(Map<String, List<String>> topology) {
         // Clear all dependencies and nodes
         serviceNodeRepository.deleteAll();
 

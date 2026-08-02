@@ -2,7 +2,7 @@ package com.project.RootCauseAnalyzer.controller;
 
 import com.project.RootCauseAnalyzer.entity.*;
 import com.project.RootCauseAnalyzer.enums.*;
-import com.project.RootCauseAnalyzer.repository.RcaRepository;
+import com.project.RootCauseAnalyzer.service.RcaService;
 import com.project.RootCauseAnalyzer.service.RcaEngine;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -13,10 +13,10 @@ import java.util.*;
 @RequestMapping("/api")
 public class RcaController {
 
-    private final RcaRepository repository;
+    private final RcaService repository;
     private final RcaEngine rcaEngine;
 
-    public RcaController(RcaRepository repository, RcaEngine rcaEngine) {
+    public RcaController(RcaService repository, RcaEngine rcaEngine) {
         this.repository = repository;
         this.rcaEngine = rcaEngine;
     }

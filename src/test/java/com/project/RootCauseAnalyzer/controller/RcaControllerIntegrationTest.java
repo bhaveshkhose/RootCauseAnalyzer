@@ -1,5 +1,6 @@
 package com.project.RootCauseAnalyzer.controller;
 
+import com.project.RootCauseAnalyzer.service.RcaService;
 import tools.jackson.databind.ObjectMapper;
 import com.project.RootCauseAnalyzer.entity.*;
 import com.project.RootCauseAnalyzer.enums.*;
@@ -13,7 +14,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.*;
 
 import static org.hamcrest.Matchers.*;
@@ -29,7 +29,7 @@ class RcaControllerIntegrationTest {
     private MockMvc mockMvc;
 
     @Autowired
-    private RcaRepository repository;
+    private RcaService repository;
 
     @Autowired
     private IncidentRepository incidentRepository;

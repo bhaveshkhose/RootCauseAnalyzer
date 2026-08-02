@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class RcaEngineTest {
 
     @Autowired
-    private RcaRepository repository;
+    private RcaService repository;
 
     @Autowired
     private RcaEngine rcaEngine;
