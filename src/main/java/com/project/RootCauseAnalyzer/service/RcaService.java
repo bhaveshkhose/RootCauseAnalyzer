@@ -1,10 +1,7 @@
 package com.project.RootCauseAnalyzer.service;
 
 import com.project.RootCauseAnalyzer.entity.*;
-import com.project.RootCauseAnalyzer.repository.IncidentRepository;
-import com.project.RootCauseAnalyzer.repository.LogEntryRepository;
-import com.project.RootCauseAnalyzer.repository.MatricAlertRepository;
-import com.project.RootCauseAnalyzer.repository.ServiceNodeRepository;
+import com.project.RootCauseAnalyzer.repository.*;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,15 +14,18 @@ public class RcaService {
     private final LogEntryRepository logEntryRepository;
     private final MatricAlertRepository matricAlertRepository;
     private final ServiceNodeRepository serviceNodeRepository;
+    private final AnalysisResultRepository analysisResultRepository;
 
     public RcaService(IncidentRepository incidentRepository,
                       LogEntryRepository logEntryRepository,
                       MatricAlertRepository matricAlertRepository,
-                      ServiceNodeRepository serviceNodeRepository) {
+                      ServiceNodeRepository serviceNodeRepository,
+                      AnalysisResultRepository analysisResultRepository) {
         this.incidentRepository = incidentRepository;
         this.logEntryRepository = logEntryRepository;
         this.matricAlertRepository = matricAlertRepository;
         this.serviceNodeRepository = serviceNodeRepository;
+        this.analysisResultRepository = analysisResultRepository;
     }
 
     // Incidents
@@ -57,6 +57,10 @@ public class RcaService {
 
     public List<MatricAlert> findMetricsByIncidentId(Long incidentId) {
         return matricAlertRepository.findByIncidentIncidentId(incidentId);
+    }
+
+    public Optional<AnalysisResult> findAnalysisResultById(Long analysisId){
+        return analysisResultRepository.findByIncidentIncidentId(analysisId);
     }
 
     // Service Dependency Graph Topology Map

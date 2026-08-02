@@ -2,6 +2,7 @@ package com.project.RootCauseAnalyzer.controller;
 
 import com.project.RootCauseAnalyzer.entity.*;
 import com.project.RootCauseAnalyzer.enums.*;
+import com.project.RootCauseAnalyzer.repository.AnalysisResultRepository;
 import com.project.RootCauseAnalyzer.service.RcaService;
 import com.project.RootCauseAnalyzer.service.RcaEngine;
 import org.springframework.http.ResponseEntity;
@@ -13,11 +14,11 @@ import java.util.*;
 @RequestMapping("/api")
 public class RcaController {
 
-    private final RcaService repository;
+    private final RcaService rcaService;
     private final RcaEngine rcaEngine;
 
     public RcaController(RcaService repository, RcaEngine rcaEngine) {
-        this.repository = repository;
+        this.rcaService = repository;
         this.rcaEngine = rcaEngine;
     }
 
@@ -33,76 +34,76 @@ public class RcaController {
         if (incident.getDescription() == null || incident.getDescription().trim().isEmpty()) {
             incident.setDescription(incident.getTitle() != null ? incident.getTitle() : "No description provided");
         }
-        Incident saved = repository.saveIncident(incident);
+        Incident saved = rcaService.saveIncident(incident);
         return ResponseEntity.ok(saved);
     }
 
     @GetMapping("/incidents")
     public ResponseEntity<Collection<Incident>> getAllIncidents() {
-        return ResponseEntity.ok(repository.findAllIncidents());
+        return ResponseEntity.ok(rcaService.findAllIncidents());
     }
 
     @GetMapping("/incidents/{id}")
     public ResponseEntity<Incident> getIncident(@PathVariable Long id) {
-        return repository.findIncidentById(id)
+        return rcaService.findIncidentById(id)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
     // Ingest Logs
     @PostMapping("/incidents/{id}/logs")
-    public ResponseEntity<Void> ingestLogs(@PathVariable Long id, @RequestBody List<LogEntry> logs) {
-        Incident incident = repository.findIncidentById(id).orElse(null);
+    public ResponseEntity<String> ingestLogs(@PathVariable Long id, @RequestBody List<LogEntry> logs) {
+        Incident incident = rcaService.findIncidentById(id).orElse(null);
         if (incident == null) {
             return ResponseEntity.notFound().build();
         }
         for (LogEntry log : logs) {
             log.setIncident(incident);
-            repository.saveLog(log);
+            rcaService.saveLog(log);
         }
-        return ResponseEntity.ok().build();
+        return ResponseEntity.ok().body("Logs Are Created Successfully");
     }
 
     @GetMapping("/incidents/{id}/logs")
     public ResponseEntity<List<LogEntry>> getLogs(@PathVariable Long id) {
-        if (repository.findIncidentById(id).isEmpty()) {
+        if (rcaService.findIncidentById(id).isEmpty()) {
             return ResponseEntity.notFound().build();
         }
-        return ResponseEntity.ok(repository.findLogsByIncidentId(id));
+        return ResponseEntity.ok(rcaService.findLogsByIncidentId(id));
     }
 
     // Ingest Metrics
     @PostMapping("/incidents/{id}/metrics")
-    public ResponseEntity<Void> ingestMetrics(@PathVariable Long id, @RequestBody List<MatricAlert> alerts) {
-        Incident incident = repository.findIncidentById(id).orElse(null);
+    public ResponseEntity<String> ingestMetrics(@PathVariable Long id, @RequestBody List<MatricAlert> alerts) {
+        Incident incident = rcaService.findIncidentById(id).orElse(null);
         if (incident == null) {
             return ResponseEntity.notFound().build();
         }
         for (MatricAlert alert : alerts) {
             alert.setIncident(incident);
-            repository.saveMetricAlert(alert);
+            rcaService.saveMetricAlert(alert);
         }
-        return ResponseEntity.ok().build();
+        return ResponseEntity.ok().body("Metrics are created Successfully");
     }
 
     @GetMapping("/incidents/{id}/metrics")
     public ResponseEntity<List<MatricAlert>> getMetrics(@PathVariable Long id) {
-        if (repository.findIncidentById(id).isEmpty()) {
+        if (rcaService.findIncidentById(id).isEmpty()) {
             return ResponseEntity.notFound().build();
         }
-        return ResponseEntity.ok(repository.findMetricsByIncidentId(id));
+        return ResponseEntity.ok(rcaService.findMetricsByIncidentId(id));
     }
 
     // Topology configuration
     @PostMapping("/topology")
     public ResponseEntity<Map<String, List<String>>> configureTopology(@RequestBody Map<String, List<String>> topology) {
-        repository.saveTopologyMap(topology);
-        return ResponseEntity.ok(repository.getTopologyMap());
+        rcaService.saveTopologyMap(topology);
+        return ResponseEntity.ok(rcaService.getTopologyMap());
     }
 
     @GetMapping("/topology")
     public ResponseEntity<Map<String, List<String>>> getTopology() {
-        return ResponseEntity.ok(repository.getTopologyMap());
+        return ResponseEntity.ok(rcaService.getTopologyMap());
     }
 
     // Run Root Cause Analysis
@@ -114,5 +115,16 @@ public class RcaController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
         }
+    }
+
+
+    @GetMapping("/incidents/{id}/rootCause")
+    public ResponseEntity<String> getRootCause(@PathVariable Long id){
+        if(rcaService.findIncidentById(id).isEmpty()){
+            return ResponseEntity.notFound().build();
+        }
+        Optional<AnalysisResult> analysisResult = rcaService.findAnalysisResultById(id);
+        return ResponseEntity.ok(analysisResult.get().getRootCauseService()) ;
+
     }
 }

@@ -22,7 +22,7 @@ public class MatricAlert {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private long matricAlertId ;
+    private Long matricAlertId ;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "incident_id", nullable = false)

@@ -125,4 +125,35 @@ class RcaControllerIntegrationTest {
                 .andExpect(jsonPath("$.confidenceScore", is(0.80)))
                 .andExpect(jsonPath("$.explanation", containsString("AuthService")));
     }
+
+    @Test
+    void testMetricsIngestion() throws Exception {
+        Incident incident = new Incident();
+        incident.setTitle("Metric test incident");
+        incident.setAffectedService("Gateway");
+        incident.setDescription("Testing metric alert endpoint");
+
+        String incidentJson = mockMvc.perform(post("/api/incidents")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(incident)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        Incident createdIncident = objectMapper.readValue(incidentJson, Incident.class);
+        Long incidentId = createdIncident.getIncidentId();
+
+        String metricsJson = "[\n" +
+                "  {\n" +
+                "    \"metricName\": \"ActiveConnections\",\n" +
+                "    \"matricValue\": 100.0,\n" +
+                "    \"threshold\": 80.0,\n" +
+                "    \"serviceName\": \"Payment-Database\"\n" +
+                "  }\n" +
+                "]";
+
+        mockMvc.perform(post("/api/incidents/" + incidentId + "/metrics")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(metricsJson))
+                .andExpect(status().isOk());
+    }
 }
