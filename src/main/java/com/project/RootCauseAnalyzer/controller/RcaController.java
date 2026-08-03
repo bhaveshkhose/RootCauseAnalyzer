@@ -116,8 +116,7 @@ public class RcaController {
             return ResponseEntity.notFound().build();
         }
     }
-
-
+    
     @GetMapping("/incidents/{id}/rootCause")
     public ResponseEntity<String> getRootCause(@PathVariable Long id){
         if(rcaService.findIncidentById(id).isEmpty()){
