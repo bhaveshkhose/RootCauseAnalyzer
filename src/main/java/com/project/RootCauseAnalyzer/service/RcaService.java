@@ -1,5 +1,6 @@
 package com.project.RootCauseAnalyzer.service;
 
+import com.project.RootCauseAnalyzer.Dto.AnalysisResultResponse;
 import com.project.RootCauseAnalyzer.entity.*;
 import com.project.RootCauseAnalyzer.repository.*;
 import org.springframework.stereotype.Repository;
@@ -59,8 +60,10 @@ public class RcaService {
         return matricAlertRepository.findByIncidentIncidentId(incidentId);
     }
 
-    public Optional<AnalysisResult> findAnalysisResultById(Long analysisId){
-        return analysisResultRepository.findByIncidentIncidentId(analysisId);
+    public AnalysisResultResponse findAnalysisResultById(Long analysisId){
+         Optional<AnalysisResult> analysisResult = analysisResultRepository.findByIncidentIncidentId(analysisId);
+
+         return new AnalysisResultResponse(analysisResult.get().getRootCauseService());
     }
 
     // Service Dependency Graph Topology Map

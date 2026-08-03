@@ -1,5 +1,6 @@
 package com.project.RootCauseAnalyzer.controller;
 
+import com.project.RootCauseAnalyzer.Dto.AnalysisResultResponse;
 import com.project.RootCauseAnalyzer.entity.*;
 import com.project.RootCauseAnalyzer.enums.*;
 import com.project.RootCauseAnalyzer.repository.AnalysisResultRepository;
@@ -116,14 +117,12 @@ public class RcaController {
             return ResponseEntity.notFound().build();
         }
     }
-    
+
     @GetMapping("/incidents/{id}/rootCause")
-    public ResponseEntity<String> getRootCause(@PathVariable Long id){
-        if(rcaService.findIncidentById(id).isEmpty()){
-            return ResponseEntity.notFound().build();
-        }
-        Optional<AnalysisResult> analysisResult = rcaService.findAnalysisResultById(id);
-        return ResponseEntity.ok(analysisResult.get().getRootCauseService()) ;
+    public ResponseEntity<AnalysisResultResponse> getRootCause(@PathVariable Long id){
+
+        AnalysisResultResponse analysisResultResponse = rcaService.findAnalysisResultById(id);
+        return ResponseEntity.ok(analysisResultResponse) ;
 
     }
 }
