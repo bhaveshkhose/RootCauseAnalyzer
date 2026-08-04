@@ -40,7 +40,24 @@ public class RcaController {
     }
 
     @GetMapping("/incidents")
-    public ResponseEntity<Collection<Incident>> getAllIncidents() {
+    public ResponseEntity<Collection<Incident>> getAllIncidents(
+            @RequestParam(required = false) Incidentstatus status,
+            @RequestParam(required = false) Incidentseverity severity,
+            @RequestParam(required = false) String service,
+            @RequestParam(required = false) String title) {
+        
+        if (status != null && severity != null) {
+            return ResponseEntity.ok(rcaService.findIncidentsByStatusAndSeverity(status, severity));
+        } else if (status != null) {
+            return ResponseEntity.ok(rcaService.findIncidentsByStatus(status));
+        } else if (severity != null) {
+            return ResponseEntity.ok(rcaService.findIncidentsBySeverity(severity));
+        } else if (service != null && !service.isEmpty()) {
+            return ResponseEntity.ok(rcaService.findIncidentsByService(service));
+        } else if (title != null && !title.isEmpty()) {
+            return ResponseEntity.ok(rcaService.findIncidentsByTitle(title));
+        }
+        
         return ResponseEntity.ok(rcaService.findAllIncidents());
     }
 

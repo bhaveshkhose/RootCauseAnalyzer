@@ -42,6 +42,26 @@ public class RcaService {
         return incidentRepository.findAll();
     }
 
+    public List<Incident> findIncidentsByStatus(Incidentstatus status) {
+        return incidentRepository.findByStatus(status);
+    }
+
+    public List<Incident> findIncidentsBySeverity(Incidentseverity severity) {
+        return incidentRepository.findBySeverity(severity);
+    }
+
+    public List<Incident> findIncidentsByService(String serviceName) {
+        return incidentRepository.findByAffectedServiceContainingIgnoreCase(serviceName);
+    }
+
+    public List<Incident> findIncidentsByStatusAndSeverity(Incidentstatus status, Incidentseverity severity) {
+        return incidentRepository.findByStatusAndSeverity(status, severity);
+    }
+
+    public List<Incident> findIncidentsByTitle(String title) {
+        return incidentRepository.findByTitleContainingIgnoreCase(title);
+    }
+
     // Logs
     public void saveLog(LogEntry log) {
         logEntryRepository.save(log);
