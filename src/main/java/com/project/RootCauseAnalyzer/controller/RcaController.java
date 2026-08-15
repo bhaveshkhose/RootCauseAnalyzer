@@ -3,7 +3,6 @@ package com.project.RootCauseAnalyzer.controller;
 import com.project.RootCauseAnalyzer.Dto.AnalysisResultResponse;
 import com.project.RootCauseAnalyzer.entity.*;
 import com.project.RootCauseAnalyzer.enums.*;
-import com.project.RootCauseAnalyzer.repository.AnalysisResultRepository;
 import com.project.RootCauseAnalyzer.service.RcaService;
 import com.project.RootCauseAnalyzer.service.RcaEngine;
 import org.springframework.http.ResponseEntity;

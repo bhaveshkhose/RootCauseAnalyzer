@@ -2,6 +2,8 @@ package com.project.RootCauseAnalyzer.service;
 
 import com.project.RootCauseAnalyzer.Dto.AnalysisResultResponse;
 import com.project.RootCauseAnalyzer.entity.*;
+import com.project.RootCauseAnalyzer.enums.Incidentseverity;
+import com.project.RootCauseAnalyzer.enums.Incidentstatus;
 import com.project.RootCauseAnalyzer.repository.*;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -89,7 +91,14 @@ public class RcaService {
     // Service Dependency Graph Topology Map
     @Transactional
     public void  saveTopologyMap(Map<String, List<String>> topology) {
-        // Clear all dependencies and nodes
+        // Clear all dependencies first
+        List<ServiceNode> existingNodes = serviceNodeRepository.findAll();
+        for (ServiceNode node : existingNodes) {
+            node.getDependencies().clear();
+            serviceNodeRepository.save(node);
+        }
+        
+        // Clear all nodes
         serviceNodeRepository.deleteAll();
 
         // 1. Create and save all nodes first to avoid TransientObjectException
