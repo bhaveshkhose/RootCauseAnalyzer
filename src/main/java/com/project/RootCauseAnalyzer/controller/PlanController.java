@@ -1,6 +1,7 @@
 package com.project.RootCauseAnalyzer.controller;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -9,9 +10,10 @@ import java.util.*;
 
 @RestController
 @RequestMapping("/api")
+@CrossOrigin(origins = "http://127.0.0.1:5500")
 public class PlanController {
 
-    @GetMapping("/plan")
+    @GetMapping("/plans")
     public ResponseEntity<Map<String, Object>> getSystemPlan() {
         Map<String, Object> plan = new LinkedHashMap<>();
 
@@ -21,7 +23,7 @@ public class PlanController {
         plan.put("description", "A lightweight, graph-traversal based Root Cause Analysis engine that ingests system incidents, error logs, and metric alerts to diagnose cascading failures.");
 
         // Architecture Component mapping
-        Map<String, Object> components = new LinkedHashMap<>();
+        Map<String, Object> components = new  LinkedHashMap<>();
         components.put("models", List.of("Incident", "LogEntry", "MetricAlert", "DependencyGraph", "AnalysisResult"));
         components.put("dataStore", "In-memory RcaRepository (ConcurrentHashMap based, ready for JPA migration)");
         components.put("analysisEngine", "RcaEngine - walks dependency topology downstream from the affected service to find leaf failures");
